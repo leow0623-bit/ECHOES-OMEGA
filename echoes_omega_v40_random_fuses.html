@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ECHOES OF THE VOID - PULSE OMEGA</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: black; font-family: 'Segoe UI', Consolas, monospace; touch-action: none; }
+        #game { position: absolute; inset: 0; }
+        #menu { position: absolute; inset: 0; background: radial-gradient(circle, #1a0000 0%, #000 100%); z-index: 999; display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; text-align: center; padding: 20px; }
+        h1 { font-size: 50px; color: #8b0000; letter-spacing: 10px; margin-bottom: 10px; text-shadow: 0 0 30px rgba(139,0,0,.8); }
+        .sub { color: #666; margin-bottom: 30px; letter-spacing: 5px; font-size: 14px; }
+        .guide-container { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; max-width: 900px; background: rgba(0,0,0,0.6); border: 1px solid #331111; padding: 30px; border-radius: 8px; margin-bottom: 30px; backdrop-filter: blur(5px); }
+        .guide-section { text-align: left; }
+        .guide-section h3 { color: #8b0000; margin-bottom: 15px; border-bottom: 1px solid #441111; padding-bottom: 5px; font-size: 18px; }
+        .guide-section ul { list-style: none; color: #ccc; font-size: 14px; line-height: 1.8; }
+        button { padding: 15px 60px; background: #8b0000; color: white; border: none; cursor: pointer; font-size: 18px; letter-spacing: 5px; transition: .3s; font-weight: bold; border-radius: 4px; }
+        button:hover { background: #b30000; transform: scale(1.05); box-shadow: 0 0 30px rgba(139,0,0,.6); }
+        
+        #settingsIcon { position: absolute; bottom: 20px; left: 20px; width: 40px; height: 40px; cursor: pointer; z-index: 1001; opacity: 0.6; transition: 0.3s; }
+        #settingsIcon:hover { opacity: 1; transform: rotate(45deg); }
+        #settingsMenu { position: absolute; inset: 0; background: rgba(0,0,0,0.9); z-index: 1002; display: none; flex-direction: column; justify-content: center; align-items: center; color: white; }
+        .settings-box { background: #111; border: 1px solid #8b0000; padding: 30px; border-radius: 8px; width: 90%; max-width: 420px; max-height: 90vh; overflow-y: auto; }
+        .setting-item { margin-bottom: 20px; text-align: left; }
+        .setting-item label { display: block; margin-bottom: 8px; color: #8b0000; font-weight: bold; font-size: 14px; }
+        .setting-item input[type="range"] { width: 100%; accent-color: #8b0000; }
+        .setting-item select { width: 100%; padding: 8px; background: #222; color: white; border: 1px solid #444; outline: none; }
+
+        #overlay { position: absolute; inset: 0; pointer-events: none; }
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: white; border-radius: 50%; transform: translate(-50%,-50%); opacity: .5; }
+        #hud { position: absolute; top: 25px; left: 25px; color: white; z-index: 10; width: 240px; font-size: 12px; letter-spacing: 1px; }
+        .barBox { width: 200px; height: 8px; background: rgba(0,0,0,0.5); border: 1px solid #333; margin-top: 4px; margin-bottom: 12px; overflow: hidden; border-radius: 2px; }
+        .bar { height: 100%; transition: .1s; }
+        #sanityBar { background: linear-gradient(90deg, #600, #a11); }
+        #batteryBar { background: linear-gradient(90deg, #150, #2a2); }
+        #staminaBar { background: linear-gradient(90deg, #146, #28a); }
+        #gunStatus { margin-top: 10px; color: #ffcc00; display: none; font-weight: bold; text-shadow: 0 0 5px black; }
+        #cooldownBarBox { width: 200px; height: 4px; background: #111; border: 1px solid #444; margin-top: 3px; }
+        #cooldownBar { height: 100%; background: #ffcc00; width: 0%; }
+        #objective { position: absolute; bottom: 30px; left: 30px; color: #aaa; font-size: 13px; background: rgba(0,0,0,0.4); padding: 10px; border-left: 3px solid #8b0000; }
+        #prompt { position: absolute; top: 58%; left: 50%; transform: translate(-50%,-50%); background: rgba(0,0,0,0.8); border: 1px solid #444; padding: 10px 20px; color: white; display: none; border-radius: 4px; z-index: 50; }
+        #vignette { position: absolute; inset: 0; box-shadow: inset 0 0 150px rgba(0,0,0,0.85); }
+        #noise { position: absolute; inset: 0; opacity: .04; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+        #gameOver { position: absolute; inset: 0; background: black; z-index: 1000; display: none; justify-content: center; align-items: center; flex-direction: column; color: white; text-align: center; }
+        #gameOver h2 { font-size: 36px; white-space: pre-line; margin-bottom: 40px; color: #8b0000; letter-spacing: 5px; }
+        #jumpscare { position: absolute; inset: 0; z-index: 2000; display: none; background: black; justify-content: center; align-items: center; }
+        #jumpscare img { width: 100%; height: 100%; object-fit: cover; filter: contrast(1.5) brightness(0.7); }
+        
+        #mobileControls { position: absolute; bottom: 0; left: 0; right: 0; display: none; z-index: 100; pointer-events: none; }
+        #joystickContainer { position: absolute; bottom: 40px; left: 40px; width: 120px; height: 120px; background: rgba(255,255,255,0.1); border: 2px solid rgba(139,0,0,0.5); border-radius: 50%; pointer-events: auto; }
+        #joystickStick { position: absolute; width: 50px; height: 50px; background: rgba(139,0,0,0.8); border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        .mobileButton { position: absolute; width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgba(139,0,0,0.5); background: rgba(139,0,0,0.3); color: white; font-size: 20px; display: flex; align-items: center; justify-content: center; pointer-events: auto; user-select: none; }
+        .mobileButton:active { background: rgba(139,0,0,0.7); }
+        #btnFlashlight { bottom: 40px; right: 40px; }
+        #btnGun { bottom: 120px; right: 40px; }
+        #btnShoot { bottom: 200px; right: 40px; display: none; }
+        #btnInteract { bottom: 280px; right: 40px; }
+        #btnSprint { bottom: 40px; right: 120px; }
+        #touchLookArea { position: absolute; inset: 0; z-index: 50; pointer-events: auto; }
+        
+        @media (max-width: 768px) {
+            #mobileControls { display: block !important; }
+            #crosshair { display: none; }
+            h1 { font-size: 32px; letter-spacing: 5px; }
+            .guide-container { grid-template-columns: 1fr; gap: 15px; padding: 15px; }
+            #hud { top: 15px; left: 15px; width: 160px; }
+            .barBox { width: 140px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game"></div>
+    <div id="overlay">
+        <div id="noise"></div>
+        <div id="vignette"></div>
+        <div id="crosshair"></div>
+        <div id="hud">
+            <span class="lang" data-en="SANITY" data-zh="理智值">SANITY</span> <div class="barBox"><div class="bar" id="sanityBar"></div></div>
+            <span class="lang" data-en="BATTERY" data-zh="電量">BATTERY</span> <div class="barBox"><div class="bar" id="batteryBar"></div></div>
+            <span class="lang" data-en="STAMINA" data-zh="體力">STAMINA</span> <div class="barBox"><div class="bar" id="staminaBar"></div></div>
+            <div id="gunStatus">GOLDEN CROSS (READY)<div id="cooldownBarBox"><div id="cooldownBar"></div></div></div>
+        </div>
+        <div id="objective">
+            <span class="lang" data-en="Objective: Collect 5 fuses and escape" data-zh="目標：收集 5 個保險絲並逃離">Objective: Collect 5 fuses and escape</span><br>
+            <span class="lang" data-en="Progress: " data-zh="進度：">Progress: </span><span id="fuseText" style="color:white; font-weight:bold;">0</span>/5
+        </div>
+        <div id="prompt"></div>
+    </div>
+    
+    <div id="menu">
+        <h1>ECHOES : OMEGA</h1>
+        <div class="sub">PULSE OMEGA UPDATE</div>
+        <div class="guide-container">
+            <div class="guide-section">
+                <h3 class="lang" data-en="Controls" data-zh="操作說明">Controls</h3>
+                <ul>
+                    <li><b>[W][A][S][D]</b> <span class="lang" data-en="Move" data-zh="移動">Move</span></li>
+                    <li><b>[SHIFT]</b> <span class="lang" data-en="Sprint" data-zh="衝刺">Sprint</span></li>
+                    <li><b>[F]</b> <span class="lang" data-en="Flashlight" data-zh="手電筒">Flashlight</span></li>
+                    <li><b>[Q]</b> <span class="lang" data-en="Equip Cross" data-zh="裝備十字架">Equip Cross</span></li>
+                    <li><b>[Mouse1]</b> <span class="lang" data-en="Divine Light" data-zh="神聖之光">Divine Light</span></li>
+                    <li><b>[E]</b> <span class="lang" data-en="Interact" data-zh="互動">Interact</span></li>
+                </ul>
+            </div>
+            <div class="guide-section">
+                <h3 class="lang" data-en="Hints" data-zh="玩法提示">Hints</h3>
+                <ul>
+                    <li><span class="lang" data-en="Fuses are randomly placed each game." data-zh="保險絲每局位置隨機。">Fuses are randomly placed each game.</span></li>
+                    <li><span class="lang" data-en="Follow the blue pulse and mysterious hum." data-zh="跟隨藍色脈衝光與神祕嗡鳴聲。">Follow the blue pulse and mysterious hum.</span></li>
+                    <li><span class="lang" data-en="Use the Holy Cross to buy some time." data-zh="使用神聖十字架來爭取時間。">Use the Holy Cross to buy some time.</span></li>
+                </ul>
+            </div>
+        </div>
+        <button id="startBtn" class="lang" data-en="ENTER THE VOID" data-zh="進入虛無">ENTER THE VOID</button>
+        
+        <div id="settingsIcon">
+            <svg viewBox="0 0 24 24" fill="#8b0000"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.81,11.69,4.81,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
+        </div>
+    </div>
+
+    <div id="settingsMenu">
+        <div class="settings-box">
+            <div class="setting-item">
+                <label class="lang" data-en="Sensitivity" data-zh="靈敏度">Sensitivity</label>
+                <input type="range" id="sensRange" min="0.1" max="5" step="0.1" value="1.0">
+            </div>
+            <div class="setting-item">
+                <label class="lang" data-en="Physics Refresh Rate (Hz)" data-zh="物理刷新率 (Hz)">Physics Refresh Rate (Hz)</label>
+                <select id="hzSelect">
+                    <option value="30">30 Hz</option>
+                    <option value="60" selected>60 Hz</option>
+                    <option value="90">90 Hz</option>
+                    <option value="120">120 Hz</option>
+                    <option value="144">144 Hz</option>
+                </select>
+            </div>
+            <div class="setting-item">
+                <label class="lang" data-en="Language" data-zh="語言">Language</label>
+                <select id="langSelect">
+                    <option value="en">English</option>
+                    <option value="zh">繁體中文</option>
+                </select>
+            </div>
+            <div class="setting-item">
+                <label class="lang" data-en="Volume" data-zh="音量">Volume</label>
+                <input type="range" id="volRange" min="0" max="1" step="0.05" value="0.8">
+            </div>
+            <button id="closeSettings" class="lang" data-en="CLOSE" data-zh="關閉">CLOSE</button>
+        </div>
+    </div>
+
+    <div id="gameOver">
+        <h2 id="overText"></h2>
+        <button onclick="location.reload()" class="lang" data-en="RETRY" data-zh="重新嘗試">RETRY</button>
+    </div>
+    <div id="jumpscare"><img src="https://images.unsplash.com/photo-1509248961158-e54f6934749c?q=80&w=1000&auto=format&fit=crop" alt="Jumpscare"></div>
+    
+    <div id="touchLookArea"></div>
+    <div id="mobileControls">
+        <div id="joystickContainer"><div id="joystickStick"></div></div>
+        <button class="mobileButton" id="btnFlashlight">💡</button>
+        <button class="mobileButton" id="btnGun">✝️</button>
+        <button class="mobileButton" id="btnShoot">✨</button>
+        <button class="mobileButton" id="btnInteract">✋</button>
+        <button class="mobileButton" id="btnSprint">💨</button>
+    </div>
+
+    <script>
+        const CONFIG = {
+            CELL: 4, WALL_HEIGHT: 3.5, MONSTER_SPEED: 6.2, PLAYER_BASE_SPEED: 3.75, PLAYER_GUN_SPEED: 2.5, PLAYER_SPRINT_SPEED: 7.0,
+            PLAYER_RADIUS: 0.6, MONSTER_RADIUS: 0.45, BATTERY_DRAIN: 1.5, BATTERY_RECHARGE: 0.8, STAMINA_DRAIN: 40, STAMINA_RECOVER: 12,
+            GUN_COOLDOWN: 30, AMBIENT_LIGHT: 0.45, MONSTER_SANITY_DRAIN: 8,
+            FIXED_DT: 1/60, MAX_STEPS: 5,
+            MONSTERS: [{ id: 1, name: "Alpha", startX: 13, startZ: 13, color: 0x050505 }, { id: 2, name: "Beta", startX: 1, startZ: 13, color: 0x080404 }]
+        };
+
+        const MAP = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1], [1,0,1,0,1,0,1,1,1,1,1,1,1,1,0,1], [1,0,1,0,0,0,0,0,0,0,0,0,0,1,0,1],
+            [1,0,1,1,1,1,1,1,1,1,1,1,0,1,0,1], [1,0,0,0,0,0,0,1,0,0,0,1,0,0,0,1], [1,1,1,1,0,1,0,1,0,1,0,1,1,1,0,1], [1,0,0,1,0,1,0,0,0,1,0,0,0,1,0,1],
+            [1,0,1,1,0,1,1,1,0,1,1,1,0,1,0,1], [1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,1], [1,0,1,1,0,0,0,1,0,1,0,1,0,0,0,1], [1,0,0,1,1,1,0,1,0,0,0,1,1,1,0,1],
+            [1,1,0,0,0,1,0,0,0,1,0,0,0,1,0,1], [1,0,0,1,0,1,1,1,0,1,1,1,0,1,0,1], [1,0,0,1,0,0,0,0,0,0,0,1,0,0,0,1], [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        const WALKABLE_CELLS = [];
+        for (let z = 0; z < MAP.length; z++) {
+            for (let x = 0; x < MAP[z].length; x++) {
+                if (MAP[z][x] === 0) WALKABLE_CELLS.push({ x, z });
+            }
+        }
+
+        const STATE = {
+            started: false, locked: false, gameOver: false, sensitivity: 1.0, lang: 'en', volume: 0.8, hz: 60,
+            player: { 
+                x: 4, z: 4, prevX: 4, prevZ: 4, 
+                rotY: 0, rotX: 0, prevRotY: 0, prevRotX: 0,
+                targetRotY: 0, targetRotX: 0,
+                sanity: 100, battery: 100, stamina: 100, sprint: false, flashlight: false, fuses: 0, gunEquipped: false, gunLastShot: -999, footstepTimer: 0,
+                stillTimer: 0, lastPos: { x: 4, z: 4 }
+            },
+            monsters: [], fakeGhost: null, keys: {}, eventTimer: 0, eventInterval: 5 + Math.random() * 10,
+            isMobile: /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent),
+            accumulator: 0
+        };
+
+        CONFIG.MONSTERS.forEach(m => {
+            STATE.monsters.push({ 
+                config: m, x: m.startX * 4, z: m.startZ * 4, prevX: m.startX * 4, prevZ: m.startZ * 4,
+                state: "PATROL", mesh: null, slowTime: 0, lockTime: 0, path: [], currentPathIdx: 0,
+                stuckTimer: 0, lastStuckPos: { x: 0, z: 0 }, rotY: 0
+            });
+        });
+
+        let scene, camera, renderer, flashlight, audioCtx, exitBeacon, ambientLight, playerBody, arms = { left: null, right: null, cross: null };
+        const clock = new THREE.Clock();
+        const TOUCH = { move: { id: -1, startX: 0, startY: 0, currX: 0, currY: 0 }, look: { id: -1, lastX: 0, lastY: 0 } };
+
+        function initAudio() { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); startAmbientMusic(); }
+        function sound(freq, duration, vol, type = "sine", decay = true) {
+            if (!audioCtx) return;
+            let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(vol * STATE.volume, audioCtx.currentTime + 0.01);
+            if (decay) gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function startAmbientMusic() {
+            const masterGain = audioCtx.createGain(); masterGain.gain.value = 0.1 * STATE.volume; masterGain.connect(audioCtx.destination);
+            const playHorrorDrone = (f, modFreq) => {
+                const osc = audioCtx.createOscillator(); osc.type = "sawtooth"; osc.frequency.value = f;
+                const lfo = audioCtx.createOscillator(); lfo.type = "sine"; lfo.frequency.value = modFreq;
+                const lfoGain = audioCtx.createGain(); lfoGain.gain.value = 15; 
+                const filter = audioCtx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 85;
+                lfo.connect(lfoGain); lfoGain.connect(osc.frequency); osc.connect(filter); filter.connect(masterGain);
+                lfo.start(); osc.start();
+                setInterval(() => { filter.frequency.linearRampToValueAtTime(15 + Math.random() * 80, audioCtx.currentTime + 0.6); }, 1200);
+            };
+            playHorrorDrone(20, 0.6); playHorrorDrone(23, 0.9);
+        }
+
+        function playFootstep(isSprint) { sound(isSprint ? 80 : 60, 0.1, isSprint ? 0.3 : 0.2, "sine"); sound(isSprint ? 40 : 30, 0.15, isSprint ? 0.4 : 0.3, "triangle"); }
+        function playMonsterGrowl() { if (Math.random() > 0.05) return; sound(15 + Math.random() * 20, 3.0, 0.7, "sawtooth"); }
+        function playDivineSound() { sound(440, 1.5, 0.6, "sine"); sound(880, 1.0, 0.4, "sine"); }
+        function playPocketSound() { sound(200, 0.1, 0.4, "square"); }
+        function playFuseHum(vol) { sound(600 + Math.sin(Date.now()*0.01)*50, 0.1, vol * 0.15, "sine", false); }
+
+        function triggerEvent() {
+            const r = Math.random();
+            if (r < 0.4) {
+                let count = 0; const flicker = setInterval(() => {
+                    ambientLight.intensity = (count % 2 === 0) ? 0.0001 : CONFIG.AMBIENT_LIGHT;
+                    if (count === 0) sound(1500, 0.05, 0.2, "square");
+                    count++; if (count > 25) { clearInterval(flicker); ambientLight.intensity = CONFIG.AMBIENT_LIGHT; }
+                }, 30);
+            } else if (r < 0.7) { 
+                spawnFakeGhost();
+            } else { 
+                sound(15, 3.5, 0.8, "sawtooth");
+            }
+        }
+
+        function spawnFakeGhost() {
+            if (STATE.fakeGhost) return;
+            const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
+            const pos = new THREE.Vector3().copy(camera.position).add(camDir.multiplyScalar(6));
+            if (collide(pos.x, pos.z, 0.5)) return;
+            const g = new THREE.Group();
+            g.add(new THREE.Mesh(new THREE.CylinderGeometry(.35, .4, 5.5, 8), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6 })));
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+            eye.position.set(0, 2.4, 0.4); g.add(eye);
+            g.position.set(pos.x, 0, pos.z); g.lookAt(camera.position.x, 0, camera.position.z);
+            scene.add(g); STATE.fakeGhost = g;
+            sound(2500, 0.5, 0.6, "sawtooth");
+            STATE.monsters.forEach(m => { m.lockTime = 8; m.state = "CHASE"; });
+            setTimeout(() => { if (STATE.fakeGhost) { scene.remove(STATE.fakeGhost); STATE.fakeGhost = null; } }, 800);
+        }
+
+        function tex(c1, c2) {
+            const canvas = document.createElement("canvas"); canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext("2d"); ctx.fillStyle = c1; ctx.fillRect(0, 0, 128, 128);
+            for (let i = 0; i < 2500; i++) { ctx.fillStyle = Math.random() > .5 ? c2 : "#000"; ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function spawnGore() {
+            for (let i = 0; i < 40; i++) {
+                const cell = WALKABLE_CELLS[Math.floor(Math.random() * WALKABLE_CELLS.length)];
+                const blood = new THREE.Mesh(new THREE.CircleGeometry(0.3 + Math.random() * 0.8, 8), new THREE.MeshBasicMaterial({ color: 0x440000, transparent: true, opacity: 0.7 }));
+                blood.rotation.x = -Math.PI / 2; blood.position.set(cell.x * 4 + (Math.random()-0.5)*3, 0.01, cell.z * 4 + (Math.random()-0.5)*3); scene.add(blood);
+            }
+        }
+
+        function init() {
+            scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x000000, 0.015);
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.01, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById("game").appendChild(renderer.domElement);
+            ambientLight = new THREE.AmbientLight(0x444455, CONFIG.AMBIENT_LIGHT); scene.add(ambientLight);
+            flashlight = new THREE.SpotLight(0xfffbe0, 4.0, 25, Math.PI / 3.5, .6, 1); scene.add(flashlight); scene.add(flashlight.target);
+            const wallMat = new THREE.MeshStandardMaterial({ map: tex("#1a1a20", "#252530"), roughness: 0.7 });
+            const floorMat = new THREE.MeshStandardMaterial({ map: tex("#0a0a0a", "#151515"), roughness: 0.8 });
+            for (let z = 0; z < MAP.length; z++) {
+                for (let x = 0; x < MAP[z].length; x++) {
+                    if (MAP[z][x] === 1) { const wall = new THREE.Mesh(new THREE.BoxGeometry(CONFIG.CELL, CONFIG.WALL_HEIGHT, CONFIG.CELL), wallMat); wall.position.set(x * 4, CONFIG.WALL_HEIGHT / 2, z * 4); scene.add(wall); }
+                    else { const floor = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.CELL, CONFIG.CELL), floorMat); floor.rotation.x = -Math.PI / 2; floor.position.set(x * 4, 0, z * 4); scene.add(floor); }
+                }
+            }
+            STATE.monsters.forEach(m => {
+                const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(.35, .4, 5.5, 8), new THREE.MeshBasicMaterial({ color: m.config.color })));
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff0000 })); eye.position.set(0, 2.4, 0.4); g.add(eye); m.mesh = g; scene.add(m.mesh);
+            });
+            playerBody = new THREE.Group(); const armMat = new THREE.MeshStandardMaterial({ color: 0x332211, roughness: 0.9 });
+            arms.left = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.7), armMat); arms.right = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.7), armMat);
+            arms.left.position.set(-0.35, -0.4, -0.4); arms.right.position.set(0.35, -0.4, -0.4);
+            const crossGroup = new THREE.Group(); const crossMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8, roughness: 0.2 });
+            const vPart = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.06), crossMat); const hPart = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.06), crossMat);
+            hPart.position.y = 0.1; crossGroup.add(vPart); crossGroup.add(hPart); crossGroup.position.set(0.35, -0.2, -0.6); crossGroup.rotation.x = -Math.PI/6; crossGroup.visible = false; arms.cross = crossGroup;
+            playerBody.add(arms.left); playerBody.add(arms.right); playerBody.add(arms.cross); scene.add(playerBody);
+            spawnFuses(); createExitBeacon(); spawnGore(); setupControls(); setupSettings();
+        }
+
+        function setupSettings() {
+            const icon = document.getElementById("settingsIcon"); const menu = document.getElementById("settingsMenu"); const close = document.getElementById("closeSettings");
+            icon.onclick = () => menu.style.display = "flex"; close.onclick = () => menu.style.display = "none";
+            document.getElementById("sensRange").oninput = (e) => STATE.sensitivity = parseFloat(e.target.value);
+            document.getElementById("volRange").oninput = (e) => STATE.volume = parseFloat(e.target.value);
+            document.getElementById("hzSelect").onchange = (e) => { STATE.hz = parseInt(e.target.value); CONFIG.FIXED_DT = 1 / STATE.hz; STATE.accumulator = 0; };
+            document.getElementById("langSelect").onchange = (e) => { STATE.lang = e.target.value; document.querySelectorAll(".lang").forEach(el => el.innerText = el.getAttribute("data-" + STATE.lang)); };
+        }
+
+        const fuses = [];
+        function spawnFuses() {
+            const shuffled = WALKABLE_CELLS.filter(c => Math.hypot(c.x - 4, c.z - 4) > 4).sort(() => 0.5 - Math.random());
+            shuffled.slice(0, 5).forEach(p => {
+                const mesh = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .45, 8), new THREE.MeshStandardMaterial({ color: 0x33aaff, emissive: 0x113355, emissiveIntensity: 2 }));
+                mesh.rotation.x = Math.PI / 2; mesh.position.set(p.x * 4, .4, p.z * 4); scene.add(mesh);
+                const light = new THREE.PointLight(0x33aaff, 0.5, 3); light.position.set(p.x * 4, 0.5, p.z * 4); scene.add(light);
+                fuses.push({ x: p.x * 4, z: p.z * 4, mesh, light, got: false });
+            });
+        }
+        function createExitBeacon() { exitBeacon = new THREE.Group(); const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.1, 16, 100), new THREE.MeshBasicMaterial({ color: 0x00ff88, transparent: true, opacity: 0.8 })); ring.rotation.x = Math.PI / 2; exitBeacon.add(ring); exitBeacon.position.set(14 * 4, 0, 14 * 4); exitBeacon.visible = false; scene.add(exitBeacon); }
+
+        function shootGun() {
+            const now = Date.now() / 1000; if (now - STATE.player.gunLastShot < CONFIG.GUN_COOLDOWN) return;
+            STATE.player.gunLastShot = now; playDivineSound();
+            const raycaster = new THREE.Raycaster(); const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
+            raycaster.set(camera.position, camDir);
+            STATE.monsters.forEach(m => { const intersects = raycaster.intersectObject(m.mesh, true); if (intersects.length > 0 && intersects[0].distance < 18) { m.slowTime = 12; m.mesh.children[0].material.color.set(0xffd700); } });
+        }
+
+        function setupControls() {
+            const area = document.getElementById("touchLookArea"); const stick = document.getElementById("joystickStick");
+            area.addEventListener("touchstart", (e) => { for (let t of e.changedTouches) { if (t.clientX < window.innerWidth / 2 && TOUCH.move.id === -1) { TOUCH.move.id = t.identifier; TOUCH.move.startX = t.clientX; TOUCH.move.startY = t.clientY; } else if (TOUCH.look.id === -1) { TOUCH.look.id = t.identifier; TOUCH.look.lastX = t.clientX; TOUCH.look.lastY = t.clientY; } } }, { passive: false });
+            area.addEventListener("touchmove", (e) => { e.preventDefault(); for (let t of e.changedTouches) { if (t.identifier === TOUCH.move.id) { let dx = t.clientX - TOUCH.move.startX, dy = t.clientY - TOUCH.move.startY; const dist = Math.hypot(dx, dy), max = 60; if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; } stick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; TOUCH.move.currX = dx / max; TOUCH.move.currY = dy / max; } else if (t.identifier === TOUCH.look.id) { const dx = t.clientX - TOUCH.look.lastX, dy = t.clientY - TOUCH.look.lastY; STATE.player.targetRotY -= dx * 0.005 * STATE.sensitivity; STATE.player.targetRotX -= dy * 0.005 * STATE.sensitivity; STATE.player.targetRotX = Math.max(-1.4, Math.min(1.4, STATE.player.targetRotX)); TOUCH.look.lastX = t.clientX; TOUCH.look.lastY = t.clientY; } } }, { passive: false });
+            area.addEventListener("touchend", (e) => { for (let t of e.changedTouches) { if (t.identifier === TOUCH.move.id) { TOUCH.move.id = -1; TOUCH.move.currX = 0; TOUCH.move.currY = 0; stick.style.transform = "translate(-50%, -50%)"; } else if (t.identifier === TOUCH.look.id) { TOUCH.look.id = -1; } } });
+            document.getElementById("btnFlashlight").addEventListener("touchstart", (e) => { e.preventDefault(); if (STATE.player.battery > 0) { STATE.player.flashlight = !STATE.player.flashlight; sound(1500, 0.05, 0.2, "square"); } });
+            document.getElementById("btnGun").addEventListener("touchstart", (e) => { e.preventDefault(); STATE.player.gunEquipped = !STATE.player.gunEquipped; document.getElementById("gunStatus").style.display = STATE.player.gunEquipped ? "block" : "none"; document.getElementById("btnShoot").style.display = STATE.player.gunEquipped ? "flex" : "none"; arms.cross.visible = STATE.player.gunEquipped; sound(1500, 0.05, 0.2, "square"); });
+            document.getElementById("btnShoot").addEventListener("touchstart", (e) => { e.preventDefault(); if (STATE.player.gunEquipped && !STATE.gameOver) shootGun(); });
+            document.getElementById("btnInteract").addEventListener("touchstart", (e) => { e.preventDefault(); STATE.keys["e"] = true; });
+            document.getElementById("btnInteract").addEventListener("touchend", (e) => { e.preventDefault(); STATE.keys["e"] = false; });
+            document.getElementById("btnSprint").addEventListener("touchstart", (e) => { e.preventDefault(); STATE.keys["shift"] = true; });
+            document.getElementById("btnSprint").addEventListener("touchend", (e) => { e.preventDefault(); STATE.keys["shift"] = false; });
+        }
+
+        function collide(x, z, radius) { for (let i = 0; i < 8; i++) { const ang = (i / 8) * Math.PI * 2; let gx = Math.floor((x + Math.cos(ang) * radius + 2) / 4), gz = Math.floor((z + Math.sin(ang) * radius + 2) / 4); if (gz < 0 || gx < 0 || gz >= MAP.length || gx >= MAP[0].length || MAP[gz][gx] === 1) return true; } return false; }
+
+        function findPath(startX, startZ, targetX, targetZ) {
+            const start = { x: Math.floor((startX + 2) / 4), z: Math.floor((startZ + 2) / 4) };
+            const end = { x: Math.floor((targetX + 2) / 4), z: Math.floor((targetZ + 2) / 4) };
+            if (start.x === end.x && start.z === end.z) return [];
+            const queue = [start]; const visited = new Set([`${start.x},${start.z}`]); const parent = {};
+            while (queue.length > 0) {
+                const curr = queue.shift();
+                if (curr.x === end.x && curr.z === end.z) {
+                    const path = []; let temp = curr;
+                    while (temp.x !== start.x || temp.z !== start.z) { path.push({ x: temp.x * 4, z: temp.z * 4 }); temp = parent[`${temp.x},${temp.z}`]; }
+                    return path.reverse();
+                }
+                [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dx, dz]) => {
+                    const nx = curr.x + dx, nz = curr.z + dz;
+                    if (nz >= 0 && nx >= 0 && nz < MAP.length && nx < MAP[0].length && MAP[nz][nx] === 0 && !visited.has(`${nx},${nz}`)) {
+                        visited.add(`${nx},${nz}`); parent[`${nx},${nz}`] = curr; queue.push({ x: nx, z: nz });
+                    }
+                });
+            }
+            return [];
+        }
+
+        function fixedUpdate(dt) {
+            STATE.player.prevX = STATE.player.x; STATE.player.prevZ = STATE.player.z;
+            STATE.player.prevRotY = STATE.player.rotY; STATE.player.prevRotX = STATE.player.rotX;
+            STATE.monsters.forEach(m => { m.prevX = m.x; m.prevZ = m.z; });
+
+            if (Math.hypot(STATE.player.x - STATE.player.lastPos.x, STATE.player.z - STATE.player.lastPos.z) < 0.1) {
+                STATE.player.stillTimer += dt;
+            } else {
+                STATE.player.stillTimer = 0;
+                STATE.player.lastPos = { x: STATE.player.x, z: STATE.player.z };
+            }
+
+            STATE.player.rotY += (STATE.player.targetRotY - STATE.player.rotY) * 0.3;
+            STATE.player.rotX += (STATE.player.targetRotX - STATE.player.rotX) * 0.3;
+
+            let speed = STATE.player.gunEquipped ? CONFIG.PLAYER_GUN_SPEED : CONFIG.PLAYER_BASE_SPEED;
+            if (STATE.keys["shift"] && STATE.player.stamina > 0 && !STATE.player.gunEquipped) { speed = CONFIG.PLAYER_SPRINT_SPEED; STATE.player.stamina -= CONFIG.STAMINA_DRAIN * dt; }
+            else { STATE.player.stamina = Math.min(100, STATE.player.stamina + CONFIG.STAMINA_RECOVER * dt); }
+            
+            let moveX = TOUCH.move.currX || (STATE.keys["d"] ? 1 : (STATE.keys["a"] ? -1 : 0));
+            let moveZ = TOUCH.move.currY || (STATE.keys["s"] ? 1 : (STATE.keys["w"] ? -1 : 0));
+            if (moveX !== 0 || moveZ !== 0) {
+                let rx = moveX * Math.cos(STATE.player.rotY) + moveZ * Math.sin(STATE.player.rotY), rz = -moveX * Math.sin(STATE.player.rotY) + moveZ * Math.cos(STATE.player.rotY);
+                let stepX = rx * speed * dt, stepZ = rz * speed * dt;
+                if (!collide(STATE.player.x + stepX, STATE.player.z, CONFIG.PLAYER_RADIUS)) STATE.player.x += stepX;
+                if (!collide(STATE.player.x, STATE.player.z + stepZ, CONFIG.PLAYER_RADIUS)) STATE.player.z += stepZ;
+                STATE.player.footstepTimer -= dt; if (STATE.player.footstepTimer <= 0) { playFootstep(STATE.keys["shift"]); STATE.player.footstepTimer = 0.45; }
+            }
+
+            STATE.monsters.forEach((m) => {
+                let dist = Math.hypot(m.x - STATE.player.x, m.z - STATE.player.z);
+                if (dist < 1.0) death(); if (dist < 5) STATE.player.sanity -= CONFIG.MONSTER_SANITY_DRAIN * dt;
+                if (dist < 12) playMonsterGrowl();
+                
+                if (Math.hypot(m.x - m.lastStuckPos.x, m.z - m.lastStuckPos.z) < 0.01) {
+                    m.stuckTimer += dt;
+                    if (m.stuckTimer > 1.5) { m.path = []; m.stuckTimer = 0; m.x += (Math.random()-0.5)*0.5; m.z += (Math.random()-0.5)*0.5; }
+                } else { m.stuckTimer = 0; m.lastStuckPos = { x: m.x, z: m.z }; }
+
+                if (m.lockTime > 0) { m.lockTime -= dt; m.state = "CHASE"; }
+                
+                let mSpeed = (m.state === "CHASE") ? (m.slowTime > 0 ? CONFIG.MONSTER_SPEED * 0.3 : CONFIG.MONSTER_SPEED) : CONFIG.MONSTER_SPEED * 0.8;
+                if (m.slowTime > 0) m.slowTime -= dt; else m.mesh.children[0].material.color.set(m.config.color);
+
+                if (m.state === "CHASE" && dist < 5.0) {
+                    let angle = Math.atan2(STATE.player.x - m.x, STATE.player.z - m.z);
+                    m.rotY += (angle - m.rotY) * 0.2;
+                    const dx = Math.sin(angle) * mSpeed * dt, dz = Math.cos(angle) * mSpeed * dt;
+                    if (!collide(m.x + dx, m.z + dz, CONFIG.MONSTER_RADIUS)) { m.x += dx; m.z += dz; }
+                    else if (!collide(m.x + dx, m.z, CONFIG.MONSTER_RADIUS)) { m.x += dx; }
+                    else if (!collide(m.x, m.z + dz, CONFIG.MONSTER_RADIUS)) { m.z += dz; }
+                    m.path = [];
+                } else {
+                    if (m.path.length === 0 || m.currentPathIdx >= m.path.length) {
+                        let target;
+                        if (dist < 25 || m.lockTime > 0 || STATE.player.stillTimer > 15) {
+                            m.state = "CHASE"; target = { x: STATE.player.x, z: STATE.player.z };
+                        } else {
+                            m.state = "PATROL";
+                            const cell = WALKABLE_CELLS[Math.floor(Math.random() * WALKABLE_CELLS.length)];
+                            target = { x: cell.x * 4, z: cell.z * 4 };
+                        }
+                        m.path = findPath(m.x, m.z, target.x, target.z);
+                        m.currentPathIdx = 0;
+                    }
+
+                    if (m.path.length > 0) {
+                        let wp = m.path[m.currentPathIdx];
+                        let angle = Math.atan2(wp.x - m.x, wp.z - m.z);
+                        m.rotY += (angle - m.rotY) * 0.15;
+                        m.x += Math.sin(angle) * mSpeed * dt;
+                        m.z += Math.cos(angle) * mSpeed * dt;
+                        if (Math.hypot(m.x - wp.x, m.z - wp.z) < 0.5) m.currentPathIdx++;
+                    }
+                }
+            });
+
+            if (STATE.player.flashlight && STATE.player.battery > 0) { STATE.player.battery -= CONFIG.BATTERY_DRAIN * dt; if (STATE.player.battery <= 0) { STATE.player.battery = 0; STATE.player.flashlight = false; sound(1500, 0.05, 0.2, "square"); } }
+            else if (!STATE.player.flashlight && STATE.player.battery < 100) { STATE.player.battery = Math.min(100, STATE.player.battery + CONFIG.BATTERY_RECHARGE * dt); }
+            STATE.eventTimer += dt; if (STATE.eventTimer > STATE.eventInterval) { triggerEvent(); STATE.eventTimer = 0; STATE.eventInterval = 6 + Math.random() * 12; }
+            interactions();
+        }
+
+        function interactions() {
+            let near = false;
+            fuses.forEach(f => { 
+                if (!f.got) {
+                    let d = Math.hypot(f.x - STATE.player.x, f.z - STATE.player.z);
+                    if (d < 6.0) playFuseHum(Math.max(0, 1 - d/6));
+                    if (d < 2.0) {
+                        near = true; document.getElementById("prompt").style.display = "block"; 
+                        if (STATE.isMobile) document.getElementById("prompt").innerHTML = STATE.lang === 'zh' ? "點擊 [✋] 撿起保險絲" : "Tap [✋] to pick up fuse"; 
+                        else document.getElementById("prompt").innerHTML = STATE.lang === 'zh' ? "按 [E] 撿起保險絲" : "Press [E] to pick up fuse"; 
+                        if (STATE.keys["e"]) { f.got = true; scene.remove(f.mesh); scene.remove(f.light); STATE.player.fuses++; document.getElementById("fuseText").innerText = STATE.player.fuses; playPocketSound(); if (STATE.player.fuses >= 5) { exitBeacon.visible = true; sound(1200, 0.5, 0.4); } STATE.keys["e"] = false; } 
+                    }
+                }
+            });
+            if (Math.floor((STATE.player.x + 2) / 4) === 14 && Math.floor((STATE.player.z + 2) / 4) === 14) { near = true; document.getElementById("prompt").style.display = "block"; if (STATE.player.fuses >= 5) { if (STATE.isMobile) document.getElementById("prompt").innerHTML = STATE.lang === 'zh' ? "點擊 [✋] 啟動出口" : "Tap [✋] to escape"; else document.getElementById("prompt").innerHTML = STATE.lang === 'zh' ? "按 [E] 啟動出口" : "Press [E] to escape"; if (STATE.keys["e"]) victory(); } else document.getElementById("prompt").innerHTML = STATE.lang === 'zh' ? `需要 5 個保險絲 (${STATE.player.fuses}/5)` : `Need 5 fuses (${STATE.player.fuses}/5)`; }
+            if (!near) document.getElementById("prompt").style.display = "none";
+        }
+
+        function death() { if (!STATE.gameOver) { STATE.gameOver = true; document.getElementById("jumpscare").style.display = "flex"; sound(80, 2, 1, "sawtooth"); setTimeout(() => location.reload(), 1500); } }
+        function victory() { if (!STATE.gameOver) { STATE.gameOver = true; if (!STATE.isMobile) document.exitPointerLock(); document.getElementById("gameOver").style.display = "flex"; document.getElementById("overText").style.color = "#22aa55"; document.getElementById("overText").innerText = STATE.lang === 'zh' ? `逃離成功\n但某些東西仍然跟著你。` : `ESCAPE SUCCESSFUL\nBut something still follows you.`; } }
+        
+        document.getElementById("startBtn").onclick = () => { STATE.started = true; document.getElementById("menu").style.display = "none"; if (!STATE.isMobile) document.body.requestPointerLock(); initAudio(); };
+        window.addEventListener("keydown", e => { if (e.repeat) return; const k = e.key.toLowerCase(); STATE.keys[k] = true; if (k === "f" && STATE.player.battery > 0) { STATE.player.flashlight = !STATE.player.flashlight; sound(1500, 0.05, 0.2, "square"); } if (k === "q") { STATE.player.gunEquipped = !STATE.player.gunEquipped; document.getElementById("gunStatus").style.display = STATE.player.gunEquipped ? "block" : "none"; arms.cross.visible = STATE.player.gunEquipped; sound(1500, 0.05, 0.2, "square"); } });
+        window.addEventListener("keyup", e => { STATE.keys[e.key.toLowerCase()] = false; });
+        window.addEventListener("mousedown", () => { if (STATE.locked && STATE.player.gunEquipped && !STATE.gameOver) shootGun(); });
+        document.addEventListener("mousemove", e => { if (STATE.locked) { STATE.player.targetRotY -= e.movementX * .0015 * STATE.sensitivity; STATE.player.targetRotX -= e.movementY * .0012 * STATE.sensitivity; STATE.player.targetRotX = Math.max(-1.4, Math.min(1.4, STATE.player.targetRotX)); } });
+        document.addEventListener("pointerlockchange", () => { STATE.locked = document.pointerLockElement === document.body; if (!STATE.locked && !STATE.gameOver && !STATE.isMobile && document.getElementById("settingsMenu").style.display !== "flex") document.getElementById("menu").style.display = "flex"; });
+
+        function loop() {
+            requestAnimationFrame(loop); let frameTime = clock.getDelta(); if (frameTime > 0.25) frameTime = 0.25;
+            if (STATE.started && !STATE.gameOver) {
+                STATE.accumulator += frameTime; let steps = 0; while (STATE.accumulator >= CONFIG.FIXED_DT && steps < CONFIG.MAX_STEPS) { fixedUpdate(CONFIG.FIXED_DT); STATE.accumulator -= CONFIG.FIXED_DT; steps++; }
+                let alpha = STATE.accumulator / CONFIG.FIXED_DT;
+                let lerpX = STATE.player.prevX + (STATE.player.x - STATE.player.prevX) * alpha; let lerpZ = STATE.player.prevZ + (STATE.player.z - STATE.player.prevZ) * alpha;
+                let lerpRotY = STATE.player.prevRotY + (STATE.player.rotY - STATE.player.prevRotY) * alpha; let lerpRotX = STATE.player.prevRotX + (STATE.player.rotX - STATE.player.prevRotX) * alpha;
+                camera.rotation.set(lerpRotX, lerpRotY, 0, "YXZ"); camera.position.set(lerpX, 1.6, lerpZ); playerBody.position.copy(camera.position); playerBody.rotation.copy(camera.rotation);
+                
+                const time = Date.now() * 0.004; const walkSway = Math.sin(time) * 0.04; const breathSway = Math.cos(time * 0.5) * 0.01;
+                let moveActive = (TOUCH.move.currX || STATE.keys["w"] || STATE.keys["s"] || STATE.keys["a"] || STATE.keys["d"]);
+                if (moveActive) { arms.left.position.y = -0.4 + walkSway; arms.right.position.y = -0.4 - walkSway; arms.left.position.z = -0.4 + Math.cos(time) * 0.05; arms.right.position.z = -0.4 - Math.cos(time) * 0.05; arms.cross.position.y = -0.2 + walkSway * 0.5; }
+                else { arms.left.position.y = -0.4 + breathSway; arms.right.position.y = -0.4 + breathSway; arms.cross.position.y = -0.2 + breathSway; }
+                
+                fuses.forEach(f => { if (!f.got) { f.mesh.material.emissiveIntensity = 1 + Math.sin(Date.now() * 0.005) * 1.5; f.light.intensity = 0.5 + Math.sin(Date.now() * 0.005) * 0.4; } });
+
+                STATE.monsters.forEach(m => { let mLerpX = m.prevX + (m.x - m.prevX) * alpha; let mLerpZ = m.prevZ + (m.z - m.prevZ) * alpha; m.mesh.position.set(mLerpX, 0, mLerpZ); m.mesh.rotation.y = m.rotY; });
+                if (STATE.fakeGhost) STATE.fakeGhost.lookAt(lerpX, 0, lerpZ);
+                flashlight.visible = STATE.player.flashlight && STATE.player.battery > 0;
+                if (flashlight.visible) { flashlight.position.copy(camera.position); flashlight.target.position.copy(camera.position).add(new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion)); }
+                document.getElementById("sanityBar").style.width = STATE.player.sanity + "%"; document.getElementById("batteryBar").style.width = STATE.player.battery + "%"; document.getElementById("staminaBar").style.width = STATE.player.stamina + "%";
+                const now = Date.now() / 1000, cdLeft = Math.max(0, CONFIG.GUN_COOLDOWN - (now - STATE.player.gunLastShot)), cdPerc = (cdLeft / CONFIG.GUN_COOLDOWN) * 100;
+                const status = document.getElementById("gunStatus"); if (cdLeft > 0) status.innerHTML = `GOLDEN CROSS (CD: ${cdLeft.toFixed(1)}s)<div id="cooldownBarBox"><div id="cooldownBar" style="width:${100-cdPerc}%"></div></div>`; else status.innerHTML = `GOLDEN CROSS (READY)<div id="cooldownBarBox"><div id="cooldownBar" style="width:100%"></div></div>`;
+            }
+            renderer.render(scene, camera);
+        }
+        init(); loop();
+    </script>
+</body>
+</html>
